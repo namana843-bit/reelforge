@@ -29,7 +29,10 @@ def test_index_is_reelforge_editor_and_health_endpoint(tmp_path: Path) -> None:
         assert response.status_code == 200
         html = response.text
         assert "ReelForge" in html
-        assert "Drop your Reel or Short here" in html
+        assert "Drop your Reels or Shorts here" in html
+        assert "Choose folder" in html
+        assert "batchPanel" in html
+        assert "batchZipBtn" in html
         assert "Samples per second" in html
         assert "Removal method" in html
         assert "Download MP4" in html
@@ -42,6 +45,8 @@ def test_index_is_reelforge_editor_and_health_endpoint(tmp_path: Path) -> None:
         assert payload["status"] == "ok"
         assert payload["product"] == "ReelForge"
         assert "ffmpeg" in payload and "tesseract" in payload
+        assert payload["max_parallel_jobs"] == 2
+        assert payload["max_batch_files"] == 100
 
 
 def test_job_creation_validation(tmp_path: Path) -> None:
@@ -108,7 +113,7 @@ def test_web_job_flow_upload_poll_preview_download(
         data_dir=tmp_path / "jobs",
         output_preset="ultrafast",
         output_crf=23,
-        job_workers=1,
+        max_parallel_jobs=1,
         tesseract_cmd=resolve_tesseract(),
     )
     app = create_app(settings)

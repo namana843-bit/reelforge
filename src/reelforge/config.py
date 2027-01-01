@@ -109,7 +109,8 @@ class Settings(BaseSettings):
         default_factory=lambda: Path.home() / ".cache" / "reelforge" / "jobs"
     )
     max_upload_mb: int = Field(default=300, ge=1, le=4096)
-    job_workers: int = Field(default=2, ge=1, le=8)
+    max_batch_files: int = Field(default=100, ge=1, le=500)
+    max_parallel_jobs: int = Field(default=2, ge=1, le=4)
 
     @field_validator("mask_background_kernel")
     @classmethod

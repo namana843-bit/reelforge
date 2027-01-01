@@ -26,6 +26,8 @@ def test_defaults_match_pipeline_spec() -> None:
     assert settings.max_widen_attempts == 1
     assert settings.stroke_ratio == pytest.approx(0.08)
     assert settings.port == 8000
+    assert settings.max_parallel_jobs == 2
+    assert settings.max_batch_files == 100
     assert settings.data_dir.parts[-2:] == ("reelforge", "jobs")
 
 
@@ -122,3 +124,25 @@ def test_load_settings_validates_removal_method_and_sample_rate(tmp_path: Path) 
     bad_fps.write_text(json.dumps({"sample_fps": 0.1}), encoding="utf-8")
     with pytest.raises(ConfigError):
         load_settings(bad_fps)
+
+
+def test_parallel_job_and_batch_limits_are_configurable(tmp_path: Path) -> None:
+    config_path = tmp_path / "batch.json"
+    config_path.write_text(
+        json.dumps({"max_parallel_jobs": 4, "max_batch_files": 500}),
+        encoding="utf-8",
+    )
+    settings = load_settings(config_path)
+    assert settings.max_parallel_jobs == 4
+    assert settings.max_batch_files == 500
+
+    for bad_config in (
+        {"max_parallel_jobs": 0},
+        {"max_parallel_jobs": 5},
+        {"max_batch_files": 0},
+        {"max_batch_files": 501},
+    ):
+        bad_path = tmp_path / "bad_batch.json"
+        bad_path.write_text(json.dumps(bad_config), encoding="utf-8")
+        with pytest.raises(ConfigError):
+            load_settings(bad_path)
