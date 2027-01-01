@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>handle-swap - replace a burned-in @handle</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e8ecf1; --muted:#9aa4b2; --accent:#4f8cff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  header { padding:20px 24px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:18px; font-weight:600; }
+  header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+  main { max-width:960px; margin:0 auto; padding:24px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  input[type=text], input[type=number], select {
+    width:100%; padding:10px 12px; background:#0d1016; color:var(--text);
+    border:1px solid var(--line); border-radius:8px; font-size:14px;
+  }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .row-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-top:16px; }
+  .drop { border:2px dashed var(--line); border-radius:12px; padding:28px; text-align:center; color:var(--muted); cursor:pointer; }
+  .drop.over { border-color:var(--accent); color:var(--text); }
+  .drop strong { color:var(--text); display:block; margin-bottom:4px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:11px 20px; font-size:14px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
+  .actions { display:flex; gap:12px; align-items:center; margin-top:18px; }
+  .bar { height:6px; background:#0d1016; border-radius:999px; overflow:hidden; margin-top:14px; }
+  .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
+  .status { font-size:13px; color:var(--muted); margin-top:10px; min-height:20px; }
+  .status.error { color:#ff6b6b; }
+  .previews { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+  .previews figure { margin:0; }
+  .previews img { width:100%; border-radius:8px; border:1px solid var(--line); background:#000; }
+  figcaption { font-size:12px; color:var(--muted); margin-top:6px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:8px; }
+  a.dl { display:inline-block; margin-top:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>handle-swap</h1>
+  <p>Drop a vertical video, type the handle that is burned in, type the new one. The old text is inpainted out and the new name is drawn in its place; audio is kept.</p>
+</header>
+<main>
+  <section class="card">
+    <div class="drop" id="drop">
+      <strong id="drop-title">Drop a vertical video here</strong>
+      <span id="drop-sub">or click to choose an mp4/mov</span>
+      <input type="file" id="file" accept="video/*" hidden>
+    </div>
+
+    <div class="row" style="margin-top:18px">
+      <div>
+        <label for="old">Old handle (burned in)</label>
+        <input type="text" id="old" placeholder="@filmyard" autocomplete="off">
+      </div>
+      <div>
+        <label for="new">New handle</label>
+        <input type="text" id="new" placeholder="@namanarora" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="row-3">
+      <div>
+        <label for="fps">OCR samples per second</label>
+        <input type="number" id="fps" value="4" min="1" max="10" step="0.5">
+      </div>
+      <div>
+        <label for="method">Removal method</label>
+        <select id="method">
+          <option value="auto">auto</option>
+          <option value="cv2">cv2 inpaint</option>
+          <option value="plate">clean plate</option>
+        </select>
+      </div>
+      <div>
+        <label for="at">Preview at (seconds)</label>
+        <input type="number" id="at" value="0" min="0" step="0.25">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="run" disabled>Replace handle</button>
+      <button id="reset" class="ghost">Reset</button>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="bar"><i id="progress"></i></div>
+    <p class="hint">First run is slower: every frame with the caption is detected, cleaned and re-rendered on this machine.</p>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <div class="previews">
+      <figure>
+        <img id="before" alt="frame from the original video">
+        <figcaption>before</figcaption>
+      </figure>
+      <figure>
+        <img id="after" alt="same frame from the processed video">
+        <figcaption>after</figcaption>
+      </figure>
+    </div>
+    <a class="dl" id="download" href="#" download><button>Download the processed video</button></a>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let jobId = null;
+let timer = null;
+
+const drop = $("drop"), fileInput = $("file");
+let picked = null;
+
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => {
+  e.preventDefault();
+  drop.classList.remove("over");
+  if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", () => { if (fileInput.files.length) setFile(fileInput.files[0]); });
+
+function setFile(f) {
+  picked = f;
+  $("drop-title").textContent = f.name;
+  $("drop-sub").textContent = (f.size / 1048576).toFixed(1) + " MB - ready";
+  $("run").disabled = false;
+  $("status").textContent = "";
+  $("status").className = "status";
+}
+
+function setStatus(text, isError) {
+  const s = $("status");
+  s.textContent = text;
+  s.className = "status" + (isError ? " error" : "");
+}
+
+function setProgress(pct) {
+  $("progress").style.width = Math.max(0, Math.min(100, pct)) + "%";
+}
+
+$("reset").addEventListener("click", () => {
+  if (timer) clearInterval(timer);
+  jobId = null;
+  picked = null;
+  fileInput.value = "";
+  $("drop-title").textContent = "Drop a vertical video here";
+  $("drop-sub").textContent = "or click to choose an mp4/mov";
+  $("run").disabled = true;
+  $("result").hidden = true;
+  setProgress(0);
+  setStatus("");
+});
+
+$("run").addEventListener("click", async () => {
+  const oldHandle = $("old").value.trim();
+  const newHandle = $("new").value.trim();
+  if (!picked) return setStatus("choose a video first", true);
+  if (!oldHandle || !newHandle) return setStatus("both handles are required", true);
+
+  const body = new FormData();
+  body.append("video", picked);
+  body.append("old_handle", oldHandle);
+  body.append("new_handle", newHandle);
+  body.append("detect_fps", $("fps").value);
+  body.append("method", $("method").value);
+
+  $("run").disabled = true;
+  $("result").hidden = true;
+  setProgress(3);
+  setStatus("uploading...");
+
+  let res;
+  try {
+    res = await fetch("/api/jobs", { method: "POST", body });
+  } catch (err) {
+    setStatus("upload failed: " + err, true);
+    $("run").disabled = false;
+    return;
+  }
+  if (!res.ok) {
+    const detail = await res.text();
+    setStatus("server said: " + detail, true);
+    $("run").disabled = false;
+    return;
+  }
+  const data = await res.json();
+  jobId = data.job_id;
+  const v = data.video || {};
+  setStatus(`video ${v.width}x${v.height}, ${v.fps} fps, ${v.duration}s - working`);
+  timer = setInterval(poll, 1500);
+});
+
+async function poll() {
+  if (!jobId) return;
+  let state;
+  try {
+    const res = await fetch("/api/jobs/" + jobId);
+    if (!res.ok) return;
+    state = await res.json();
+  } catch (err) {
+    return;
+  }
+  setProgress(state.progress || 0);
+  if (state.stage === "error") {
+    clearInterval(timer);
+    setStatus(state.error || "processing failed", true);
+    $("run").disabled = false;
+    return;
+  }
+  if (state.stage === "done") {
+    clearInterval(timer);
+    setStatus("done - old handle removed, new one drawn in");
+    setProgress(100);
+    showResult();
+    $("run").disabled = false;
+    return;
+  }
+  setStatus(state.stage + (state.total ? ` ${state.frame || 0}/${state.total}` : "") + "...");
+}
+
+function showResult() {
+  const at = parseFloat($("at").value || "0");
+  $("before").src = `/api/jobs/${jobId}/preview/before?t=${at}&v=${Date.now()}`;
+  $("after").src = `/api/jobs/${jobId}/preview/after?t=${at}&v=${Date.now()}`;
+  $("download").href = `/api/jobs/${jobId}/download`;
+  $("result").hidden = false;
+}
+</script>
+</body>
+</html>

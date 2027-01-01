@@ -96,6 +96,8 @@ class Region:
     hits: int
     confidence: float
     text_color: Optional[Color] = None
+    hit_start: int = 0
+    hit_end: int = 0
     frames_touched: int = 0
     method_counts: dict = field(default_factory=dict)
 

@@ -4,15 +4,15 @@ from __future__ import annotations
 import sys
 import time
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, List, Optional
 
 import numpy as np
 
 from . import detect as detect_mod
 from .config import Settings
-from .ffmpeg_io import EncodeSettings, FrameWriter, iter_frames, probe
+from .ffmpeg_io import EncodeSettings, FrameWriter, frame_at, iter_frames, probe
 from .inpaint import fill_region
-from .mask import build_mask, estimate_text_color
+from .mask import build_mask, mask_fill_color
 from .models import Region, SwapResult, TextHit, VideoInfo
 from .render import default_font_path, fit_font_size, render_name
 
@@ -28,6 +28,17 @@ def _log(settings: Settings, message: str) -> None:
     if settings.verbose:
         sys.stderr.write(message + "\n")
         sys.stderr.flush()
+
+
+def _edge_density(frame: np.ndarray, box) -> float:
+    """Share of strong-edge pixels inside the box; captions spike this ~20x."""
+    import cv2
+
+    crop = cv2.cvtColor(frame[box.y:box.y2, box.x:box.x2], cv2.COLOR_RGB2GRAY)
+    if crop.size == 0:
+        return 0.0
+    edges = cv2.Canny(crop, 60, 160)
+    return float((edges > 0).mean())
 
 
 def detect_regions(settings: Settings, progress: Optional[Callable] = None) -> DetectionResult:
@@ -50,24 +61,28 @@ def detect_regions(settings: Settings, progress: Optional[Callable] = None) -> D
     return DetectionResult(video=info, hits=hits, regions=regions)
 
 
-def run_swap(settings: Settings,
-             progress: Optional[Callable[[int, int], None]] = None) -> SwapResult:
-    """Process the whole video and write the re-encoded result."""
-    started = time.time()
-    detection = detect_regions(settings)
-    info = detection.video
-    if not detection.regions:
-        raise RuntimeError(
-            f"'{settings.old_text}' was not found in {settings.input}. "
-            "Try --detect-fps 4, raise --threshold sensitivity or crop with detect.region."
-        )
+def _merge_regions(regions: List[Region], extra: List[Region]) -> List[Region]:
+    """Union of two region lists, keeping boxes and extending frame ranges."""
+    merged = list(regions)
+    for region in extra:
+        hit = None
+        for existing in merged:
+            if (region.start_frame <= existing.end_frame + 2
+                    and existing.start_frame <= region.end_frame + 2):
+                hit = existing
+                break
+        if hit is None:
+            merged.append(region)
+        else:
+            hit.start_frame = min(hit.start_frame, region.start_frame)
+            hit.end_frame = max(hit.end_frame, region.end_frame)
+    merged.sort(key=lambda r: r.start_frame)
+    return merged
 
-    font_path = settings.style.font_path or default_font_path()
-    settings.style.font_path = font_path
 
-    frame_size = (info.width, info.height)
-    regions = detection.regions
-    output = settings.resolved_output()
+def _render_pass(settings: Settings, info, regions: List[Region], output: str,
+                 font_path: str, progress) -> tuple:
+    """Encode the video once, replacing every frame inside ``regions``."""
     encode = EncodeSettings(crf=settings.encode.crf, preset=settings.encode.preset,
                             audio=settings.encode.audio)
 
@@ -93,14 +108,21 @@ def run_swap(settings: Settings,
                     progress(processed, info.frame_count)
                 continue
 
-            if region.text_color is None:
-                region.text_color = estimate_text_color(frame, region.box)
+            if _edge_density(frame, region.box) < settings.detect.presence_edge:
+                # Padding covers the gap between OCR samples; this frame is past the
+                # point where the caption disappeared, so leave it untouched.
+                writer.write(frame)
+                previous_frame = frame
+                continue
 
-            mask = build_mask(frame, region.box, region.text_color, settings.mask)
-            plate = previous_frame
-            repaired, method = fill_region(frame, mask, region.box, plate, settings.inpaint)
+            mask = build_mask(frame, region.box, None, settings.mask)
+            fill_colour = mask_fill_color(frame, mask, region.box)
+            if region.text_color is None:
+                region.text_color = fill_colour
+            repaired, method = fill_region(frame, mask, region.box, previous_frame,
+                                           settings.inpaint)
             out_frame = render_name(repaired, region.box, settings.new_text,
-                                    settings.style, detected_color=region.text_color)
+                                    settings.style, detected_color=fill_colour)
             if font_size_hint is None:
                 font_size_hint = fit_font_size(
                     settings.new_text,
@@ -114,6 +136,54 @@ def run_swap(settings: Settings,
             previous_frame = out_frame
             if progress and processed % 15 == 0:
                 progress(processed, info.frame_count)
+    return processed, modified, font_size_hint
+
+
+def run_swap(settings: Settings,
+             progress: Optional[Callable[[int, int], None]] = None) -> SwapResult:
+    """Process the whole video and write the re-encoded result.
+
+    After the first pass the output is OCR'd again; any frame that still reads the
+    old handle extends the regions and the video is re-rendered once.
+    """
+    started = time.time()
+    detection = detect_regions(settings)
+    info = detection.video
+    if not detection.regions:
+        raise RuntimeError(
+            f"'{settings.old_text}' was not found in {settings.input}. "
+            "Try --detect-fps 4, raise --threshold sensitivity or crop with detect.region."
+        )
+
+    font_path = settings.style.font_path or default_font_path()
+    settings.style.font_path = font_path
+    regions = detection.regions
+    output = settings.resolved_output()
+
+    processed, modified, font_size_hint = _render_pass(
+        settings, info, regions, output, font_path, progress)
+
+    leftover = detect_mod.detect_hits(
+        output, info, settings.old_text,
+        sample_fps=settings.detect.fps,
+        min_confidence=settings.detect.min_confidence,
+        region=settings.detect.region,
+        upscale=settings.detect.upscale,
+        threshold=settings.detect.threshold,
+    )
+    if leftover:
+        extra = detect_mod.group_hits(leftover, info, sample_fps=settings.detect.fps,
+                                      max_gap_seconds=settings.detect.max_gap_seconds,
+                                      pad_frames=settings.detect.pad_frames)
+        _log(settings, f"verify pass found the old handle in {len(leftover)} frame(s); "
+                       f"re-rendering {len(extra)} extra region(s)")
+        regions = _merge_regions(regions, extra)
+        for region in regions:
+            region.text_color = None
+            region.frames_touched = 0
+            region.method_counts = {}
+        processed, modified, font_size_hint = _render_pass(
+            settings, info, regions, output, font_path, progress)
 
     elapsed = time.time() - started
     style_dict = {

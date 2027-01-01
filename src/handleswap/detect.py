@@ -175,11 +175,18 @@ def detect_hits(path: str, info, target: str, sample_fps: float = 2.0,
 
 def group_hits(hits: Iterable[TextHit], info, sample_fps: float = 2.0,
                max_gap_seconds: float = 1.2, pad_frames: int = 2) -> List[Region]:
-    """Merge per-frame hits into regions where the text stays on screen."""
+    """Merge per-frame hits into regions where the text stays on screen.
+
+    Padding matters more than it looks: OCR only samples ``sample_fps`` times a
+    second, so the caption can already be on screen for almost a whole sample
+    interval before the first hit and stay up for one after the last. Padding by
+    less than that leaves unprocessed frames with the old handle still visible.
+    """
     ordered = sorted(hits, key=lambda h: h.frame_index)
     if not ordered:
         return []
     sample_interval = 1.0 / sample_fps
+    pad_frames = max(pad_frames, int(round(info.fps * sample_interval)) + 2)
     gap_frames = max(int(round(max_gap_seconds * info.fps)), int(round(sample_interval * info.fps)) + 1)
     regions: List[Region] = []
     current: List[TextHit] = [ordered[0]]
@@ -223,9 +230,30 @@ def _region_from_hits(hits: Sequence[TextHit], info, pad_frames: int) -> Region:
     box = Box(int(np.median(xs)), int(np.median(ys)),
               int(np.median(x2s)) - int(np.median(xs)),
               int(np.median(y2s)) - int(np.median(ys)))
-    start = max(0, min(h.frame_index for h in hits) - pad_frames)
-    end = min(info.frame_count - 1, max(h.frame_index for h in hits) + pad_frames)
-    return Region(start_frame=start, end_frame=end, box=box,
+    hit_start = min(h.frame_index for h in hits)
+    hit_end = max(h.frame_index for h in hits)
+    start = max(0, hit_start - pad_frames)
+    end = min(info.frame_count - 1, hit_end + pad_frames)
+    return Region(start_frame=start, end_frame=end, box=box, hit_start=hit_start, hit_end=hit_end,
                   text=hits[len(hits) // 2].text,
                   hits=len(hits),
                   confidence=float(np.mean([h.confidence for h in hits])))
+
+
+def text_present_between(path: str, info, target: str, t0: float, t1: float,
+                         fps: float = 10.0, threshold: float = 0.72,
+                         min_confidence: float = 40.0,
+                         region: Optional[tuple] = None) -> Optional[float]:
+    """Return the first timestamp in [t0, t1] where ``target`` is on screen."""
+    from .ffmpeg_io import sample_frames
+
+    if t1 <= t0:
+        return None
+    offset_x, offset_y = (region[0], region[1]) if region else (0, 0)
+    for time_s, frame in sample_frames(path, info, fps, region,
+                                       start=t0, duration=t1 - t0):
+        found = match_target(ocr_words(frame), target, threshold=threshold)
+        if found is None or found[1] < min_confidence:
+            continue
+        return time_s
+    return None

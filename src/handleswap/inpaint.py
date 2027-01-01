@@ -13,7 +13,7 @@ from .models import Box
 @dataclass
 class InpaintSettings:
     method: str = "auto"          # auto | plate | cv2
-    cv2_radius: int = 4
+    cv2_radius: int = 6
     feather_px: int = 2
     plate_max_diff: float = 14.0  # mean abs diff (0-255) allowed for a plate match
 

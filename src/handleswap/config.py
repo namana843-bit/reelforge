@@ -23,6 +23,7 @@ class DetectSettings:
     upscale: float = 2.0
     max_gap_seconds: float = 1.2
     pad_frames: int = 2
+    presence_edge: float = 0.03   # edge density that means "the caption is here"
     region: Optional[list] = None      # [x, y, w, h] to restrict OCR
 
 
