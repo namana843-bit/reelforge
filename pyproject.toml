@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "handle-swap"
+version = "1.0.0"
+description = "Replace a burned-in @handle in a vertical video with your own name."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Naman Arora" }]
+keywords = ["video", "reels", "shorts", "captions", "ocr", "inpainting", "ffmpeg"]
+dependencies = [
+    "numpy>=1.23",
+    "opencv-python-headless>=4.8",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+yaml = ["pyyaml>=6.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+handleswap = "handleswap.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
