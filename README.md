@@ -48,6 +48,20 @@ handleswap run \
 Output defaults to `<input>_swapped.mp4`. Progress and the detection report go to stderr with
 `--verbose`; add `--json` for a machine-readable result.
 
+### Or use the web UI
+
+The same pipeline runs behind a local web page: drop a video, type the old and the new
+handle, watch the progress, preview a before/after frame and download the result.
+
+```bash
+pip install -r requirements.txt
+python -m app            # http://127.0.0.1:8000
+```
+
+The page is one HTML file with no build step; the backend is FastAPI and calls
+`handleswap.pipeline.run_swap`, so the CLI and the UI behave the same. Uploads and
+renders live under `work/<job-id>/` on your machine.
+
 ### Check detection before encoding
 
 ```bash
@@ -138,11 +152,13 @@ src/handleswap/
   config.py      settings dataclasses, JSON/YAML loading, validation
   ffmpeg_io.py   probing, frame streaming, encoding with the original audio
   detect.py      OCR, fuzzy handle matching, grouping hits into regions
-  mask.py        text colour estimation and glyph/outline masking
+  mask.py        background-difference mask, glyph-hole filling, outline coverage
   inpaint.py     clean-plate fill, OpenCV inpainting, feathering
   render.py      font sizing, text drawing, alpha compositing
   pipeline.py    detect -> remove -> render -> encode
   models.py      Box, TextHit, Region, VideoInfo, SwapResult
+app.py           FastAPI server for the local web UI
+web/index.html   single-page UI (vanilla JS, no build step)
 ```
 
 ## License
