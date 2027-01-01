@@ -1,15 +1,15 @@
-# handle-swap
+# ReelForge
 
-Replace a burned-in `@handle` (or a name) in a vertical video with your own, keeping the same
-position, size, colour and outline. Built for Reels and Shorts where the caption was baked into
-the pixels by the original creator.
+An AI video editor for vertical video. Its first job: replace a burned-in `@handle` (or a name)
+in a Reel or Short with your own, keeping the same position, size, colour and outline. Built for
+the case where the caption was baked into the pixels by the original creator.
 
 ![before and after](examples/before_after/side_by_side.jpg)
 
 Top row: the handle alone. Bottom row: the handle inside a sentence, where the rest of the
-sentence stays untouched. Both frames come from the same 8 second test clip, one `handleswap run`.
+sentence stays untouched. Both frames come from the same 8 second test clip, one `reelforge run`.
 
-## What it does
+## The handle replacement feature
 
 1. Reads the video and finds the text you want to replace (Tesseract OCR, sampled a few times a second).
 2. Builds a pixel mask of the glyphs and their outline or drop shadow.
@@ -28,17 +28,17 @@ sentence stays untouched. Both frames come from the same 8 second test clip, one
 ## Install
 
 ```bash
-git clone https://github.com/namana843-bit/handle-swap.git
-cd handle-swap
+git clone https://github.com/namana843-bit/reelforge.git
+cd reelforge
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-handleswap doctor          # checks ffmpeg, tesseract, opencv and the font
+reelforge doctor          # checks ffmpeg, tesseract, opencv and the font
 ```
 
 ## Quick start
 
 ```bash
-handleswap run \
+reelforge run \
   --input reel.mp4 \
   --old "@theirhandle" \
   --new "@yourhandle" \
@@ -59,13 +59,13 @@ python -m app            # http://127.0.0.1:8000
 ```
 
 The page is one HTML file with no build step; the backend is FastAPI and calls
-`handleswap.pipeline.run_swap`, so the CLI and the UI behave the same. Uploads and
+`reelforge.pipeline.run_swap`, so the CLI and the UI behave the same. Uploads and
 renders live under `work/<job-id>/` on your machine.
 
 ### Check detection before encoding
 
 ```bash
-handleswap detect --input reel.mp4 --old "@theirhandle"
+reelforge detect --input reel.mp4 --old "@theirhandle"
 ```
 
 Prints every frame range where the handle was read, with the box it will replace. If the box is
@@ -75,7 +75,7 @@ wrong, nothing else will be right, so start here.
 
 ```bash
 cp config.example.json my-reel.json
-handleswap run --config my-reel.json
+reelforge run --config my-reel.json
 ```
 
 CLI flags override the config file. Any key in `config.example.json` can also be passed as a flag;
@@ -147,7 +147,7 @@ the audio stream survives.
 ## Project layout
 
 ```
-src/handleswap/
+src/reelforge/
   cli.py         argument parsing and the run/detect/doctor commands
   config.py      settings dataclasses, JSON/YAML loading, validation
   ffmpeg_io.py   probing, frame streaming, encoding with the original audio

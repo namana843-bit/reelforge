@@ -1,4 +1,4 @@
-"""handle-swap: replace a burned-in @handle in a video with a new name."""
+"""reelforge: replace a burned-in @handle in a video with a new name."""
 
 __version__ = "1.0.0"
 

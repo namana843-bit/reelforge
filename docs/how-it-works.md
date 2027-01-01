@@ -1,4 +1,4 @@
-# How handle-swap works
+# How reelforge works
 
 Five stages, each in its own module so they can be tested and swapped separately.
 

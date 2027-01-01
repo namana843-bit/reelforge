@@ -1,4 +1,4 @@
-"""Command line entry point for handle-swap."""
+"""Command line entry point for reelforge."""
 from __future__ import annotations
 
 import argparse
@@ -13,10 +13,10 @@ from .pipeline import detect_regions, run_swap
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="handleswap",
+        prog="reelforge",
         description="Replace a burned-in @handle in a vertical video with a new name.",
     )
-    parser.add_argument("--version", action="version", version="handleswap 1.0.0")
+    parser.add_argument("--version", action="version", version="reelforge 1.0.0")
     sub = parser.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="detect the old handle, remove it and render the new name")

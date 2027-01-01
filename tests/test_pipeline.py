@@ -4,10 +4,10 @@ import subprocess
 import numpy as np
 import pytest
 
-from handleswap.config import load_settings
-from handleswap.detect import detect_hits
-from handleswap.ffmpeg_io import probe
-from handleswap.pipeline import detect_regions, run_swap
+from reelforge.config import load_settings
+from reelforge.detect import detect_hits
+from reelforge.ffmpeg_io import probe
+from reelforge.pipeline import detect_regions, run_swap
 
 
 def _streams(path):

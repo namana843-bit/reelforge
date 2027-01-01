@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from handleswap.config import ConfigError, load_settings
+from reelforge.config import ConfigError, load_settings
 
 
 def test_defaults_and_overrides(tmp_path):

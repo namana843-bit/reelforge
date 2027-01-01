@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from handleswap.models import Box
-from handleswap.render import TextStyle, fit_font_size, render_name
+from reelforge.models import Box
+from reelforge.render import TextStyle, fit_font_size, render_name
 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 

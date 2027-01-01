@@ -14,7 +14,7 @@ work on. The captions are added by the script; they are not part of the original
 The frames in `before_after/` were produced from that clip with:
 
 ```bash
-handleswap run --input examples/sample_in.mp4 \
+reelforge run --input examples/sample_in.mp4 \
   --old "@filmyard" --new "@namanarora" --output /tmp/sample_out.mp4
 ```
 

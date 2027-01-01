@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from handleswap.detect import _normalise, match_target, ocr_words
+from reelforge.detect import _normalise, match_target, ocr_words
 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 

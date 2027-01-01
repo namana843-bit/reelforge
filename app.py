@@ -1,4 +1,4 @@
-"""Local web UI for handle-swap.
+"""ReelForge local web UI.
 
 Run it with::
 
@@ -7,7 +7,7 @@ Run it with::
 
 The page lets you drop a vertical video, type the old and the new handle,
 preview before/after frames and download the processed mp4. Every job runs the
-same pipeline the CLI uses (``handleswap.pipeline.run_swap``), so both front
+same pipeline the CLI uses (``reelforge.pipeline.run_swap``), so both front
 ends behave identically.
 """
 from __future__ import annotations
@@ -25,16 +25,16 @@ from typing import Dict, Optional
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-from handleswap.config import Settings
-from handleswap.ffmpeg_io import frame_at, probe
-from handleswap.pipeline import run_swap
+from reelforge.config import Settings
+from reelforge.ffmpeg_io import frame_at, probe
+from reelforge.pipeline import run_swap
 
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "web"
 WORK_DIR = Path(os.environ.get("HANDLESWAP_WORKDIR", ROOT / "work"))
 WORK_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="handle-swap", version="1.0.0")
+app = FastAPI(title="ReelForge", version="1.0.0")
 
 # job id -> state dict. Small local app: one process, in-memory is enough.
 JOBS: Dict[str, dict] = {}
@@ -193,7 +193,7 @@ def main() -> None:
 
     host = os.environ.get("HANDLESWAP_HOST", "127.0.0.1")
     port = int(os.environ.get("HANDLESWAP_PORT", "8000"))
-    print(f"handle-swap UI on http://{host}:{port}")
+    print(f"ReelForge UI on http://{host}:{port}")
     uvicorn.run(app, host=host, port=port, log_level="info")
 
 

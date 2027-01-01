@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "src"))
 
-from handleswap.ffmpeg_io import require_tool  # noqa: E402
+from reelforge.ffmpeg_io import require_tool  # noqa: E402
 
 
 @pytest.fixture(scope="session")

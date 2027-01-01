@@ -1,8 +1,8 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from handleswap.mask import MaskSettings, build_mask, estimate_text_color, mask_fill_color
-from handleswap.models import Box
+from reelforge.mask import MaskSettings, build_mask, estimate_text_color, mask_fill_color
+from reelforge.models import Box
 
 
 def _caption_frame():

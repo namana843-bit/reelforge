@@ -1,4 +1,4 @@
-"""Shared data types for the handle-swap pipeline."""
+"""Shared data types for the reelforge pipeline."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field

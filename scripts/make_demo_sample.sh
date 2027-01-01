@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a demo "reel" from a Creative Commons street clip and burn in a caption
-# that contains an @handle, so handle-swap has something realistic to work on.
+# that contains an @handle, so reelforge has something realistic to work on.
 #
 #   ./scripts/make_demo_sample.sh [out.mp4]
 #
@@ -10,7 +10,7 @@ set -euo pipefail
 
 OUT="${1:-examples/sample_in.mp4}"
 SRC_URL="https://upload.wikimedia.org/wikipedia/commons/6/66/Walk_behind_street_sweeper.webm"
-SRC="${TMPDIR:-/tmp}/handleswap_demo_source.webm"
+SRC="${TMPDIR:-/tmp}/reelforge_demo_source.webm"
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 OLD_HANDLE="@filmyard"
 

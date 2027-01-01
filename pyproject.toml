@@ -3,14 +3,14 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "handle-swap"
+name = "reelforge"
 version = "1.0.0"
-description = "Replace a burned-in @handle in a vertical video with your own name."
+description = "ReelForge - an AI video editor for vertical video. Handle replacement, inpainting and re-render, CLI and local web UI."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "Naman Arora" }]
-keywords = ["video", "reels", "shorts", "captions", "ocr", "inpainting", "ffmpeg"]
+keywords = ["video", "editor", "reels", "shorts", "captions", "ocr", "inpainting", "ffmpeg"]
 dependencies = [
     "numpy>=1.23",
     "opencv-python-headless>=4.8",
@@ -23,7 +23,7 @@ dev = ["pytest>=8.0"]
 web = ["fastapi>=0.110", "uvicorn[standard]>=0.27", "python-multipart>=0.0.9"]
 
 [project.scripts]
-handleswap = "handleswap.cli:main"
+reelforge = "reelforge.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
